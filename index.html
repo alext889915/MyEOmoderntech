@@ -25,6 +25,8 @@
     --chip: #EEF0F6;
     --warn: #8A4B00;
     --warn-soft: #FFEBD0;
+    --ok: #0A6B3A;
+    --ok-soft: #D6F3E2;
     --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
     --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
@@ -44,6 +46,8 @@
       --chip: #222845;
       --warn: #FFC98A;
       --warn-soft: #4A3412;
+      --ok: #7BE0A5;
+      --ok-soft: #12402A;
     }
   }
 
@@ -119,6 +123,8 @@
   .badges { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
   .b { font-size: 12px; font-weight: 500; line-height: 1; padding: 5px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); white-space: nowrap; }
   .b.ke { color: var(--ink); font-weight: 600; }
+  .b.meja { background: var(--d1-soft); color: var(--d1); font-weight: 600; }
+  .b.ready { background: var(--ok-soft); color: var(--ok); font-weight: 600; }
   .b.warn { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
   mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
   .empty { padding: 18px; color: var(--muted); margin: 0; }
@@ -154,6 +160,7 @@
 
   <footer>
     <p>Angka di setiap tanggal sudah termasuk KE. Nama tertulis menurut abjad. KE yang disebut namanya ditampilkan tepat di bawah member yang mengundangnya.</p>
+    <p>Nomor meja muncul setelah panitia merilisnya. Tanda hijau “Pre-work siap” berarti rombongan itu sudah menyelesaikan persiapan dan dicek panitia.</p>
     <p>Kalau nama Anda belum muncul atau tanggalnya salah, hubungi panitia. <span id="updated"></span></p>
   </footer>
 </div>
@@ -232,12 +239,14 @@
 
       var ul = el("ul", "names");
       var shown = 0;
-      function addRow(e, isKid) {
+      function addRow(e, isKid, ready) {
         var li = el("li", isKid ? "kid" : (e.headerOnly ? "ghead" : ""));
         var nm = el("span", "nm");
         appendHighlighted(nm, label(e), q);
         li.appendChild(nm);
         var badges = el("span", "badges");
+        if (ready) badges.appendChild(el("span", "b ready", "✓ Pre-work siap"));
+        if (e.table) badges.appendChild(el("span", "b meja", "Meja " + e.table));
         if (e.ke > 0) badges.appendChild(el("span", "b ke", e.keOnly ? e.ke + " KE" : "+" + e.ke + " KE"));
         if (e.label) badges.appendChild(el("span", "b", e.label));
         if (e.status) badges.appendChild(el("span", "b warn", e.status));
@@ -251,10 +260,10 @@
         if (q && !matched.length) return;
         if (q) {
           var named = matched.filter(function (e) { return !e.headerOnly; });
-          (named.length ? named : g.kids).forEach(function (e) { hits.push({ name: label(e), full: info.full, cls: cls }); });
+          (named.length ? named : g.kids).forEach(function (e) { hits.push({ name: label(e), full: info.full, cls: cls, table: e.table || (g.head.table || "") }); });
         }
-        addRow(g.head, false);
-        g.kids.forEach(function (k) { addRow(k, true); });
+        addRow(g.head, false, g.ready);
+        g.kids.forEach(function (k) { addRow(k, true, false); });
       });
       if (shown) p.appendChild(ul);
       else p.appendChild(el("p", "empty", "Tidak ada nama yang cocok di tanggal ini."));
@@ -272,7 +281,7 @@
     hits.slice(0, 6).forEach(function (h) {
       var li = el("li");
       li.appendChild(el("span", null, h.name));
-      li.appendChild(el("span", "day " + h.cls, h.full));
+      li.appendChild(el("span", "day " + h.cls, h.full + (h.table ? ", Meja " + h.table : "")));
       ul2.appendChild(li);
     });
     if (hits.length > 6) ul2.appendChild(el("li", null, "dan " + (hits.length - 6) + " nama lainnya di bawah"));
