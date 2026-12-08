@@ -30,7 +30,7 @@ function build(csv) {
   var rows = parseCsv(csv);
   var head = rows.shift().map(key);
   var col = function (name) { return head.indexOf(name); };
-  var idx = { date: col("tanggal"), name: col("nama"), here: col("hadir"), ke: col("ke"), parent: col("induk"), label: col("label"), status: col("status") };
+  var idx = { date: col("tanggal"), name: col("nama"), here: col("hadir"), ke: col("ke"), parent: col("induk"), label: col("label"), status: col("status"), table: col("meja"), ready: col("siap") };
   if (idx.date < 0 || idx.name < 0) throw new Error("Kolom tanggal atau nama tidak ditemukan di tab Web");
 
   var byDay = {};
@@ -41,17 +41,21 @@ function build(csv) {
     var ke = parseInt(r[idx.ke], 10) || 0;
     var here = key(r[idx.here]) === "ya";
     var status = (r[idx.status] || "").trim();
+    var table = idx.table >= 0 ? (r[idx.table] || "").trim() : "";
+    var ready = idx.ready >= 0 && key(r[idx.ready]) === "ya";
     var day = byDay[date] || (byDay[date] = {});
     var k = key(name);
     var e = day[k];
     if (!e) {
-      day[k] = { name: name, ke: ke, here: here, parent: (r[idx.parent] || "").trim(), label: (r[idx.label] || "").trim(), status: status };
+      day[k] = { name: name, ke: ke, here: here, parent: (r[idx.parent] || "").trim(), label: (r[idx.label] || "").trim(), status: status, table: table, ready: ready };
     } else {
       // The same name written on two lines (member line plus a separate KE line): merge into one entry.
       e.ke += ke;
       e.here = e.here || here;
       e.parent = e.parent || (r[idx.parent] || "").trim();
       e.label = e.label || (r[idx.label] || "").trim();
+      e.table = e.table || table;
+      e.ready = e.ready || ready;
       if (status && status !== "Masuk kuota") e.status = status;
     }
   });
@@ -59,21 +63,23 @@ function build(csv) {
   var days = Object.keys(byDay).sort().map(function (date) {
     var entries = Object.keys(byDay[date]).map(function (k) {
       var e = byDay[date][k];
-      return { name: e.name, ke: e.ke, keOnly: !e.here, parent: e.parent, label: e.label, status: e.status === "Masuk kuota" ? "" : e.status };
+      return { name: e.name, ke: e.ke, keOnly: !e.here, parent: e.parent, label: e.label, status: e.status === "Masuk kuota" ? "" : e.status, table: e.table, ready: e.ready };
     });
     var tops = entries.filter(function (e) { return !e.parent; });
     var kids = entries.filter(function (e) { return e.parent; });
     // A KE written under a name that is not on this date gets a plain group label ("KE dari Sherley").
     kids.forEach(function (k) {
       if (!tops.some(function (t) { return key(t.name) === key(k.parent); })) {
-        tops.push({ name: k.parent, ke: 0, keOnly: false, parent: "", label: "", status: "", headerOnly: true });
+        tops.push({ name: k.parent, ke: 0, keOnly: false, parent: "", label: "", status: "", table: "", ready: false, headerOnly: true });
       }
     });
     var total = 0;
     entries.forEach(function (e) { total += (e.keOnly ? 0 : 1) + e.ke; });
     var groups = tops.sort(byName).map(function (t) {
       var mine = kids.filter(function (k) { return key(k.parent) === key(t.name); }).sort(byName);
-      return { head: t, kids: mine };
+      // One tick per rombongan: any member of the group (head or KE) marks the whole group as ready.
+      var ready = t.ready || mine.some(function (k) { return k.ready; });
+      return { head: t, kids: mine, ready: ready };
     });
     return { date: date, total: total, groups: groups };
   });
